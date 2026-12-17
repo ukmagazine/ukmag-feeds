@@ -36,6 +36,7 @@
   "bbc.co.uk/news/articles/c5y4jgzp8n3mo": "2026-12-05T05:59:38.590408+00:00",
   "bbc.co.uk/news/articles/c5zjrr4rdm4ro": "2026-12-17T14:37:37.551551+00:00",
   "bbc.co.uk/news/articles/c5zjrzgm3evgo": "2026-12-15T02:45:39.070280+00:00",
+  "bbc.co.uk/news/articles/c60mddkkrmz2o": "2026-12-17T22:53:51.057294+00:00",
   "bbc.co.uk/news/articles/c60mdjxzvrero": "2026-12-07T11:42:33.978660+00:00",
   "bbc.co.uk/news/articles/c60mdpy3w939o": "2026-12-14T12:26:17.488059+00:00",
   "bbc.co.uk/news/articles/c60rkd0dej45o": "2026-12-14T06:37:29.731440+00:00",
@@ -906,6 +907,7 @@
   "t:community cafe tackles food poverty and isolation": "2026-12-05T22:26:47.535361+00:00",
   "t:community mourns boy 4 found dead in pond": "2026-12-07T11:42:33.978660+00:00",
   "t:confirmed acer and best buy s 1 300 gaming handheld price was too good to be true": "2026-12-08T11:38:28.313233+00:00",
+  "t:congress found a guy they re madder at than jensen huang": "2026-12-17T22:53:51.057294+00:00",
   "t:construction jobs shielded as visa rules tightened further": "2026-12-12T10:41:51.651291+00:00",
   "t:cost of palantir s nhs data contract triples to 570m": "2026-12-12T10:41:51.651291+00:00",
   "t:could climate change push up sugar prices": "2026-12-09T14:39:48.940681+00:00",
@@ -1067,6 +1069,7 @@
   "t:google s flagship pixel 11 pro xl still cheaper than black friday price": "2026-12-14T14:02:47.245234+00:00",
   "t:google scraps plan to force schools to allow ai summaries to use search": "2026-12-16T18:51:34.375134+00:00",
   "t:google to pay record 1bn over pushing ai tools on children and schools": "2026-12-16T21:55:22.786322+00:00",
+  "t:googlebooks are getting a new apps lab for running linux apps": "2026-12-17T22:53:51.057294+00:00",
   "t:government backs proposed law extending compulsory sex education to 18": "2026-12-05T14:01:12.603537+00:00",
   "t:government body critical of mayor s tram timeline": "2026-12-04T11:41:17.035221+00:00",
   "t:government to propose 150 fee on all households to fund bbc": "2026-12-16T10:52:49.840449+00:00",
@@ -1733,6 +1736,7 @@
   "t:two london hotels are among the best in the world": "2026-12-06T12:21:29.520594+00:00",
   "t:two men arrested after girl dies crossing channel": "2026-12-06T20:48:00.581984+00:00",
   "t:two men die in channel crossing after girl s death": "2026-12-05T22:26:47.535361+00:00",
+  "t:two men guilty of e bike revenge murder": "2026-12-17T22:53:51.057294+00:00",
   "t:two men guilty of killing teenage girl in row over boy": "2026-12-15T02:45:39.070280+00:00",
   "t:two officers suspended over attacks footage claims": "2026-12-16T09:52:54.060818+00:00",
   "t:uk economy stalls in october but overall growth robust": "2026-12-13T02:21:51.835874+00:00",
@@ -2194,6 +2198,7 @@
   "theverge.com/policy/1055987/epa-archive-deadline-protest-letters": "2026-12-15T11:56:08.901639+00:00",
   "theverge.com/policy/1056094/states-sue-cftc-block-federal-rule": "2026-12-15T11:56:08.901639+00:00",
   "theverge.com/policy/1057620/google-search-ai-schools-ftc": "2026-12-16T18:51:34.375134+00:00",
+  "theverge.com/policy/1058656/commerce-secretary-howard-lutnick-senate-hearing": "2026-12-17T22:53:51.057294+00:00",
   "theverge.com/report/1054844/agentic-shopping-bots-blockers-capitalism": "2026-12-16T12:57:06.989836+00:00",
   "theverge.com/report/1055225/openai-chatgpt-water-electricity-disclosures": "2026-12-13T16:25:00.706715+00:00",
   "theverge.com/report/1057043/meta-child-safety-settlement-time-limit-teens": "2026-12-16T13:55:44.321906+00:00",
@@ -2232,6 +2237,7 @@
   "theverge.com/tech/1057988/google-is-limiting-search-results-for-users-who-arent-signed-in": "2026-12-17T11:54:31.844237+00:00",
   "theverge.com/tech/1058002/tiktok-eu-dsa-fine-addictive-design-features": "2026-12-17T13:56:41.054399+00:00",
   "theverge.com/tech/1058134/slug-halide-mark-iii-update-faster-process-zero-capture-prora": "2026-12-17T15:58:14.488440+00:00",
+  "theverge.com/tech/1058677/googlebooks-linux-apps-lab": "2026-12-17T22:53:51.057294+00:00",
   "theverge.com/tech/791574/best-switch-2-controllers": "2026-12-17T21:54:32.031876+00:00",
   "theverge.com/tldr/1050779/dare-for-adults": "2026-12-05T15:29:09.892802+00:00",
   "theverge.com/transportation/1049833/tesla-shareholder-meeting-spacex-merger-silence": "2026-12-04T16:59:46.478765+00:00",
@@ -2385,5 +2391,5 @@
   "timeout.com/uk/news/white-christmas-uk-forecast-2026-121626": "2026-12-16T10:52:49.840449+00:00",
   "timeout.com/uk/news/wilderness-music-festival-cancelled-2027-121626": "2026-12-16T11:52:23.718282+00:00"
  },
- "updated": "2026-12-17T21:54:34.985915+00:00"
+ "updated": "2026-12-17T22:53:55.563209+00:00"
 }
