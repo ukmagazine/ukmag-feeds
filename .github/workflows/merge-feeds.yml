@@ -1,57 +1,70 @@
-name: Merge feeds
+name: UKMAG normal-path verification
 
 on:
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
-      dry_run:
-        description: "Log only, send nothing"
-        type: boolean
-        default: false
+      scoped_url:
+        description: "Verified URL from preview; leave empty to collect only"
+        type: string
+        required: false
 
 permissions:
-  contents: write
-
+  contents: read
 concurrency:
-  group: merge-feeds
+  group: ukmag-core-normal-verification
   cancel-in-progress: false
-
 jobs:
-  merge:
+  verify:
+    if: github.ref == 'refs/heads/ukmag-core-normal-test-20261218'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
+    timeout-minutes: 8
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Install dependencies
-        run: pip install feedparser requests
-
-      - name: Run the merger
+      - run: pip install feedparser requests
+      - name: Run normal collection with a one-item test limit
         env:
-          INGESTION_WEBHOOK_URL: ${{ secrets.INGESTION_WEBHOOK_URL }}
-          UKMAG_CORE_TARGET: ${{ vars.UKMAG_CORE_TARGET }}
+          GOOGLE_ALERTS_FEEDS: ${{ secrets.GOOGLE_ALERTS_FEEDS }}
+          UKMAG_CORE_TARGET: n8n
           N8N_CORE_INGRESS_URL: ${{ secrets.N8N_CORE_INGRESS_URL }}
           N8N_CORE_INGRESS_TOKEN: ${{ secrets.N8N_CORE_INGRESS_TOKEN }}
-          GOOGLE_ALERTS_FEEDS: ${{ secrets.GOOGLE_ALERTS_FEEDS }}
-          DRY_RUN: ${{ inputs.dry_run }}
-        run: python merge_feeds.py
-
-      - name: Commit the state file
+          SCOPED_URL: ${{ inputs.scoped_url }}
         run: |
-          git config user.name "ukmag-feed-bot"
-          git config user.email "actions@github.com"
-          git add state/seen.json
-          if git diff --staged --quiet; then
-            echo "No state change."
-          else
-            git commit -m "state: seen list updated"
-            git push
-          fi
+          python3 - <<'PY'
+          import hashlib, json, os, urllib.parse
+          import merge_feeds as normal
+          url = os.environ.get("SCOPED_URL", "").strip()
+          seen, first_run = normal.load_state()
+          if first_run: raise SystemExit("Expected existing seen state; no delivery.")
+          collect = normal.collect
+          available, drops = collect(normal.load_sources())
+          fresh = [x for x in available if x["key"] not in seen and (not x["tkey"] or x["tkey"] not in seen)]
+          def public_candidate(x):
+              u = urllib.parse.urlsplit(x["link"])
+              return u.scheme == "https" and u.hostname in {"www.bbc.co.uk", "www.theguardian.com", "www.timeout.com", "www.ianvisits.co.uk", "secretldn.com", "www.gov.uk"} and not u.username
+          eligible = [x for x in fresh if public_candidate(x)]
+          print(f"Normal collector: {len(available)} records, {len(eligible)} fresh scoped-source records.")
+          if not url:
+              for x in eligible[:12]:
+                  p = {"News_Title": x["title"], "News_Body": x["body"], "Source_Link": x["link"]}
+                  blob = json.dumps(p, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+                  print("CANDIDATE", hashlib.sha256(blob).hexdigest(), x["link"], x["title"][:105])
+              raise SystemExit(0)
+          selected = [x for x in eligible if x["link"] == url]
+          if len(selected) != 1: raise SystemExit("Selected news no longer uniquely fresh; nothing sent.")
+          normal.collect = lambda unused: (selected, drops)
+          normal.MAX_ITEMS_PER_RUN = 1
+          normal.MAX_RETRIES = 1
+          normal.PAUSE_BETWEEN_POSTS = 0
+          normal.save_state = lambda unused: None
+          called = []
+          post = normal.post
+          def once(item):
+              if called: raise RuntimeError("One-object limit")
+              called.append(post(item))
+              return called[-1]
+          normal.post = once
+          assert normal.main() == 0 and called == [True], "No successful secure receipt"
+          PY
