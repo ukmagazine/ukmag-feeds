@@ -23,10 +23,10 @@ jobs:
           url = os.environ["CORE_URL"]
           token = os.environ["CORE_TOKEN"]
           assert url == "https://ukmag-core.mo-hooks.com/core-intake" and re.fullmatch(r"[0-9a-f]{64}", token)
-          item = {"News_Body":"National Highways says almost all motorway and major A-road works will be lifted for the Christmas and New Year getaway, but drivers should still check their route.","News_Title":"Thousands of miles of roadworks lifted for smoother festive getaways","Source_Link":"https://www.gov.uk/government/news/thousands-of-miles-of-roadworks-lifted-for-smoother-festive-getaways"}
+          item = {"News_Body":"The Department for Energy Security and Net Zero has announced proposed reforms to the way Great Britain plans, builds and pays for its energy networks.","News_Title":"Energy reforms to restore public control to bring down bills","Source_Link":"https://www.gov.uk/government/news/energy-reforms-to-restore-public-control-to-bring-down-bills"}
           body = json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
           expected = hashlib.sha256(body).hexdigest()
-          assert hmac.compare_digest(expected, "e70e09d4cf4b2d5a5b3cfe820c8d788b417bc104184fbcdc46fe9e2e810c27bb")
+          assert hmac.compare_digest(expected, "f58edf0446d66992d23f686580677f9a1a923e97577cdf5967759a0962884800")
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, *args, **kwargs):
                   return None
