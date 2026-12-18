@@ -34,6 +34,7 @@ A dry run writes no state and consumes nothing.
 from __future__ import annotations
 
 import html
+import hashlib
 import json
 import os
 import re
@@ -52,7 +53,21 @@ import requests
 SOURCES_FILE = Path("sources.txt")
 STATE_FILE = Path("state/seen.json")
 
-WEBHOOK_URL = os.environ.get("INGESTION_WEBHOOK_URL", "").strip()
+def resolve_delivery(env):
+    target = (env.get("UKMAG_CORE_TARGET") or "make").strip().lower()
+    if target == "hold":
+        return target, "", {}
+    if target == "make":
+        return target, env.get("INGESTION_WEBHOOK_URL", "").strip(), {}
+    if target != "n8n":
+        raise RuntimeError("UKMAG_CORE_TARGET must be make, hold or n8n")
+    url = env.get("N8N_CORE_INGRESS_URL", "").strip()
+    key = env.get("N8N_CORE_INGRESS_TOKEN", "").strip()
+    if url != "https://ukmag-core.mo-hooks.com/core-intake" or len(key) < 32 or not key.isascii() or not key.isalnum():
+        raise RuntimeError("n8n ingress is not correctly configured")
+    return target, url, {"Authorization": "Bearer " + key}
+
+CORE_TARGET, WEBHOOK_URL, DELIVERY_HEADERS = resolve_delivery(os.environ)
 ALERTS_RAW = os.environ.get("GOOGLE_ALERTS_FEEDS", "").strip()
 DRY_RUN = os.environ.get("DRY_RUN", "false").strip().lower() == "true"
 
@@ -408,10 +423,20 @@ def post(item: dict) -> bool:
                 WEBHOOK_URL,
                 json=payload,
                 timeout=POST_TIMEOUT,
-                headers={"User-Agent": USER_AGENT},
+                headers={"User-Agent": USER_AGENT, **DELIVERY_HEADERS},
+                allow_redirects=(CORE_TARGET == "make"),
             )
-            if response.ok:
+            if response.ok and CORE_TARGET == "make":
                 return True
+            if CORE_TARGET == "n8n" and response.status_code == 202:
+                try:
+                    receipt = response.json().get("receipt", "")
+                    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+                    expected = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+                    if isinstance(receipt, str) and receipt == expected:
+                        return True
+                except (ValueError, AttributeError):
+                    pass
             log(f"  POST attempt {attempt} returned {response.status_code}")
         except Exception as exc:
             log(f"  POST attempt {attempt} failed: {exc}")
@@ -424,6 +449,10 @@ def post(item: dict) -> bool:
 
 
 def main() -> int:
+    if CORE_TARGET == "hold":
+        log("Core intake is on hold; no source collected, delivered or marked seen.")
+        return 0
+
     if not WEBHOOK_URL and not DRY_RUN:
         log("FATAL: INGESTION_WEBHOOK_URL is not set.")
         return 1
