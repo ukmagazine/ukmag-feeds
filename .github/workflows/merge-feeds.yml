@@ -1,54 +1,36 @@
-name: Merge feeds
-
-on:
-  schedule:
-    - cron: "*/15 * * * *"
-  workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "Log only, send nothing"
-        type: boolean
-        default: false
-
-permissions:
-  contents: write
-
-concurrency:
-  group: merge-feeds
-  cancel-in-progress: false
-
+name: UKMAG Core isolated intake test
+on: workflow_dispatch
+permissions: {}
 jobs:
-  merge:
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
+    timeout-minutes: 3
+    env:
+      STAGE_TOKEN: ${{ secrets.UKMAG_CORE_STAGE_PROBE_20261218 }}
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
-        run: pip install feedparser requests
-
-      - name: Run the merger
-        env:
-          INGESTION_WEBHOOK_URL: ${{ secrets.INGESTION_WEBHOOK_URL }}
-          GOOGLE_ALERTS_FEEDS: ${{ secrets.GOOGLE_ALERTS_FEEDS }}
-          DRY_RUN: ${{ inputs.dry_run }}
-        run: python merge_feeds.py
-
-      - name: Commit the state file
+      - name: Verify isolated receipt
         run: |
-          git config user.name "ukmag-feed-bot"
-          git config user.email "actions@github.com"
-          git add state/seen.json
-          if git diff --staged --quiet; then
-            echo "No state change."
-          else
-            git commit -m "state: seen list updated"
-            git push
-          fi
+          python3 - <<'PY'
+          import json,os,urllib.error,urllib.request
+          base="https://ukmag-core-stage.mo-hooks.com"
+          token=os.environ["STAGE_TOKEN"]
+          assert len(token)==64
+          blob=json.dumps(dict(News_Title="UKMAG synthetic CI isolation check",News_Body="",Source_Link="https://example.org/ukmag-ci-isolation")).encode()
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kw):return None
+          client=urllib.request.build_opener(NoRedirect())
+          def call(path,post=False,auth=False):
+              h={"User-Agent":"UKMAG-Core-Stage/1.0"}
+              if post:h["Content-Type"]="application/json"
+              if auth:h["Authorization"]="Bearer "+token
+              req=urllib.request.Request(base+path,blob if post else None,h)
+              try:
+                  with client.open(req,timeout=12) as r:return r.status,json.loads(r.read(1024))
+              except urllib.error.HTTPError as e:return e.code,{}
+          assert call("/")[0]==404
+          assert call("/core-intake",True)[0]==401
+          a=call("/core-intake",True,True)
+          assert a[0]==202 and len(a[1].get("receipt",""))==64
+          assert call("/core-intake",True,True)==a
+          print("Synthetic delivery verified; duplicate returned same receipt")
+          PY
