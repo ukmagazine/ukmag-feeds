@@ -1,57 +1,39 @@
-name: Merge feeds
+name: UKMAG Core controlled pilot
 
-on:
-  schedule:
-    - cron: "*/15 * * * *"
-  workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "Log only, send nothing"
-        type: boolean
-        default: false
+on: workflow_dispatch
 
-permissions:
-  contents: write
-
+permissions: {}
 concurrency:
-  group: merge-feeds
+  group: ukmag-core-pilot-single
   cancel-in-progress: false
 
 jobs:
-  merge:
+  one-receipt:
+    if: github.ref == 'refs/heads/ukmag-core-pilot-20261218'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
+    timeout-minutes: 3
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
-        run: pip install feedparser requests
-
-      - name: Run the merger
+      - name: Submit the single reviewed BBC item
         env:
-          INGESTION_WEBHOOK_URL: ${{ secrets.INGESTION_WEBHOOK_URL }}
-          UKMAG_CORE_TARGET: ${{ vars.UKMAG_CORE_TARGET }}
-          N8N_CORE_INGRESS_URL: ${{ secrets.N8N_CORE_INGRESS_URL }}
-          N8N_CORE_INGRESS_TOKEN: ${{ secrets.N8N_CORE_INGRESS_TOKEN }}
-          GOOGLE_ALERTS_FEEDS: ${{ secrets.GOOGLE_ALERTS_FEEDS }}
-          DRY_RUN: ${{ inputs.dry_run }}
-        run: python merge_feeds.py
-
-      - name: Commit the state file
+          CORE_URL: ${{ secrets.N8N_CORE_INGRESS_URL }}
+          CORE_TOKEN: ${{ secrets.N8N_CORE_INGRESS_TOKEN }}
         run: |
-          git config user.name "ukmag-feed-bot"
-          git config user.email "actions@github.com"
-          git add state/seen.json
-          if git diff --staged --quiet; then
-            echo "No state change."
-          else
-            git commit -m "state: seen list updated"
-            git push
-          fi
+          python3 - <<'PY'
+          import hashlib, hmac, json, os, re, urllib.request
+          url = os.environ["CORE_URL"]
+          token = os.environ["CORE_TOKEN"]
+          assert url == "https://ukmag-core.mo-hooks.com/core-intake" and re.fullmatch(r"[0-9a-f]{64}", token)
+          item = {"News_Body":"One restaurant owner says 40 cancellations in one day cost his business between £2,000 and £3,000.","News_Title":"Our restaurant had 100 no-shows or cancellations in one week at the busiest time of year","Source_Link":"https://www.bbc.co.uk/news/articles/ckzd9zqz575vo"}
+          body = json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+          expected = hashlib.sha256(body).hexdigest()
+          assert hmac.compare_digest(expected, "a9839c2a6387d74c62bcf4cc1fd0ce7b0863449fe54fa61111cb377587fd07fa")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          request = urllib.request.Request(url, data=body, method="POST", headers={"Authorization": "Bearer " + token,"Content-Type":"application/json","User-Agent":"UKMAG-Core-Pilot/1.0"})
+          with urllib.request.build_opener(NoRedirect()).open(request, timeout=12) as response:
+              assert response.status == 202
+              result = json.loads(response.read(256))
+              assert set(result) == {"receipt"} and hmac.compare_digest(result["receipt"], expected)
+          print("Authenticated single pilot receipt verified; downstream completion is separate.")
+          PY
