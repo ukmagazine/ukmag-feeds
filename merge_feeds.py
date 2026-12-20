@@ -54,7 +54,7 @@ SOURCES_FILE = Path("sources.txt")
 STATE_FILE = Path("state/seen.json")
 
 def resolve_delivery(env):
-    target = (env.get("UKMAG_CORE_TARGET") or "make").strip().lower()
+    target = (env.get("UKMAG_CORE_TARGET") or "hold").strip().lower()
     if target == "hold":
         return target, "", {}
     if target == "make":
@@ -68,6 +68,7 @@ def resolve_delivery(env):
     return target, url, {"Authorization": "Bearer " + key}
 
 CORE_TARGET, WEBHOOK_URL, DELIVERY_HEADERS = resolve_delivery(os.environ)
+CUTOVER_START_RAW = os.environ.get("N8N_CORE_CUTOVER_START", "").strip()
 ALERTS_RAW = os.environ.get("GOOGLE_ALERTS_FEEDS", "").strip()
 DRY_RUN = os.environ.get("DRY_RUN", "false").strip().lower() == "true"
 
@@ -280,15 +281,15 @@ def looks_like_sitemap(url: str) -> bool:
     return "sitemap" in url.lower()
 
 
-def entry_time(entry) -> datetime:
-    for field in ("published_parsed", "updated_parsed"):
+def entry_time(entry, fields=("published_parsed", "updated_parsed"), fallback=True) -> datetime | None:
+    for field in fields:
         value = getattr(entry, field, None)
         if value:
             try:
                 return datetime(*value[:6], tzinfo=timezone.utc)
             except Exception:
                 pass
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc) if fallback else None
 
 
 def read_feed(content: bytes) -> list[dict]:
@@ -303,6 +304,7 @@ def read_feed(content: bytes) -> list[dict]:
                 or getattr(entry, "description", "")
             ),
             "published": entry_time(entry),
+            "explicit_publication": entry_time(entry, ("published_parsed",), fallback=False),
         })
     return out
 
@@ -324,6 +326,7 @@ def read_sitemap(content: bytes) -> list[dict]:
             published = parse_date(
                 news_el.findtext("news:publication_date", "", SITEMAP_NS) or ""
             )
+        explicit_publication = published
         if published is None:
             published = parse_date(
                 url_el.findtext("sm:lastmod", "", SITEMAP_NS) or ""
@@ -335,6 +338,7 @@ def read_sitemap(content: bytes) -> list[dict]:
             "title": title,
             "body": "",
             "published": published or datetime.now(timezone.utc),
+            "explicit_publication": explicit_publication,
         })
     return out
 
@@ -349,6 +353,8 @@ def collect(urls: list[str]) -> tuple[list[dict], int]:
     is therefore an editorial choice: list the preferred edition first.
     """
     horizon = datetime.now(timezone.utc) - timedelta(hours=MAX_AGE_HOURS)
+    cutover = parse_date(CUTOVER_START_RAW) if CORE_TARGET == "n8n" else None
+    now = datetime.now(timezone.utc)
     items: dict[str, dict] = {}
     titles_seen: dict[str, str] = {}
     title_drops = 0
@@ -380,6 +386,10 @@ def collect(urls: list[str]) -> tuple[list[dict], int]:
             if key.startswith(BLOCKED_SECTIONS):
                 log(f"  BLOCKED SECTION  {link}")
                 continue
+            if cutover is not None:
+                published = raw_item.get("explicit_publication")
+                if published is None or not (cutover <= published <= now):
+                    continue
             if raw_item["published"] < horizon:
                 continue
             if key in items:
@@ -453,6 +463,12 @@ def main() -> int:
         log("Core intake is on hold; no source collected, delivered or marked seen.")
         return 0
 
+    if CORE_TARGET == "n8n":
+        cutover = parse_date(CUTOVER_START_RAW)
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", CUTOVER_START_RAW) or not cutover:
+            log("FATAL: n8n requires explicit UTC N8N_CORE_CUTOVER_START.")
+            return 1
+
     if not WEBHOOK_URL and not DRY_RUN:
         log("FATAL: INGESTION_WEBHOOK_URL is not set.")
         return 1
@@ -496,6 +512,10 @@ def main() -> int:
 
     now = datetime.now(timezone.utc).isoformat()
 
+    if first_run and CORE_TARGET == "n8n":
+        log("FATAL: n8n requires a readable existing seen list; no send or state changes.")
+        return 1
+
     if first_run and not DRY_RUN:
         for item in items:
             remember(seen, item, now)
@@ -504,9 +524,10 @@ def main() -> int:
         log("The next run will send genuinely new articles only.")
         return 0
 
-    batch = fresh[:MAX_ITEMS_PER_RUN]
+    cap = 1 if CORE_TARGET == "n8n" else MAX_ITEMS_PER_RUN
+    batch = fresh[:cap]
     if len(fresh) > len(batch):
-        log(f"Capped at {MAX_ITEMS_PER_RUN}. The rest follow next run.")
+        log(f"Capped at {cap}. The rest follow next run.")
 
     sent = 0
     failed = 0
@@ -530,7 +551,7 @@ def main() -> int:
         save_state(seen)
 
     log(f"Done. sent={sent} failed={failed} dry_run={DRY_RUN}")
-    return 0
+    return 1 if failed and CORE_TARGET == "n8n" else 0
 
 
 if __name__ == "__main__":
