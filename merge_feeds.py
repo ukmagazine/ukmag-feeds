@@ -530,11 +530,12 @@ def main() -> int:
         log(f"Capped at {cap}. The rest follow next run.")
 
     sent = 0
+    previewed = 0
     failed = 0
     for item in batch:
         if DRY_RUN:
             log(f"  DRY RUN  {item['title'][:80]}")
-            sent += 1
+            previewed += 1
             continue
         if post(item):
             remember(seen, item, now)
@@ -550,7 +551,7 @@ def main() -> int:
     else:
         save_state(seen)
 
-    log(f"Done. sent={sent} failed={failed} dry_run={DRY_RUN}")
+    log(f"Done. sent={sent} failed={failed} dry_run={DRY_RUN}" + (f" previewed={previewed}" if DRY_RUN else ""))
     return 1 if failed and CORE_TARGET == "n8n" else 0
 
 
