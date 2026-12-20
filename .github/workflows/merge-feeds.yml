@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   merge:
+    # The Dot is the designated hourly dispatcher once n8n owns intake.
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.UKMAG_CORE_TARGET == 'make' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -39,6 +41,7 @@ jobs:
           INGESTION_WEBHOOK_URL: ${{ secrets.INGESTION_WEBHOOK_URL }}
           UKMAG_CORE_TARGET: ${{ vars.UKMAG_CORE_TARGET }}
           N8N_CORE_INGRESS_URL: ${{ secrets.N8N_CORE_INGRESS_URL }}
+          N8N_CORE_CUTOVER_START: ${{ vars.N8N_CORE_CUTOVER_START }}
           N8N_CORE_INGRESS_TOKEN: ${{ secrets.N8N_CORE_INGRESS_TOKEN }}
           GOOGLE_ALERTS_FEEDS: ${{ secrets.GOOGLE_ALERTS_FEEDS }}
           DRY_RUN: ${{ inputs.dry_run }}
