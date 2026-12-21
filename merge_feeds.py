@@ -524,10 +524,13 @@ def main() -> int:
         log("The next run will send genuinely new articles only.")
         return 0
 
-    cap = 1 if CORE_TARGET == "n8n" else MAX_ITEMS_PER_RUN
-    batch = fresh[:cap]
-    if len(fresh) > len(batch):
-        log(f"Capped at {cap}. The rest follow next run.")
+    # n8n admits eligible items to a durable queue; the drainer processes them serially.
+    # Preserve the legacy Make batch size only for the inactive legacy route.
+    batch = fresh if CORE_TARGET == "n8n" else fresh[:MAX_ITEMS_PER_RUN]
+    if CORE_TARGET == "n8n":
+        log(f"Submitting {len(batch)} eligible item(s) to the n8n queue.")
+    elif len(fresh) > len(batch):
+        log(f"Capped at {MAX_ITEMS_PER_RUN}. The rest follow next run.")
 
     sent = 0
     previewed = 0
